@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  AWS Lightsail WordPress (Bitnami blueprint) on the $5/month plan (nano_3_0) with a Static IP.
+  Region is selected when you deploy the stack—choose ap-southeast-2 (Sydney).
+
+Parameters:
+  InstanceName:
+    Type: String
+    Default: wp-personal-site
+    Description: >
+      Lightsail instance name—must be unique within your AWS account and region.
+
+  AvailabilityZone:
+    Type: String
+    Default: ap-southeast-2a
+    Description: >
+      Availability Zone for the Lightsail instance—example: ap-southeast-2a, ap-southeast-2b.
+      (Choose based on what’s available in your account.)
+
+Resources:
+  # Lightsail Instance (WordPress)
+  #
+  # CloudFormation reference:
+  # AWS::Lightsail::Instance — https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lightsail-instance.html
+  WordPressInstance:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName: !Ref InstanceName
+      AvailabilityZone: !Ref AvailabilityZone
+
+      # BlueprintId defines what OS/app image to deploy.
+      # BlueprintId docs (Lightsail API / blueprint concepts):
+      # https://docs.aws.amazon.com/lightsail/
+      #
+      # Common Lightsail WordPress blueprint id is: "wordpress" (Bitnami WordPress).
+      # You can list blueprints using AWS CLI:
+      # aws lightsail get-blueprints
+      BlueprintId: wordpress
+
+      # BundleId defines the plan (pricing + CPU/RAM/disk transfer).
+      # CFN property BundleId:
+      # https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-lightsail-instance.html
+      #
+      # Lightsail bundle identifiers can be listed via AWS CLI:
+      # aws lightsail get-bundles
+      #
+      # For the classic $5 USD/month plan, the bundle is commonly:
+      # nano_3_0
+      #
+      # CLI examples for Lightsail (including blueprint/bundle usage):
+      # https://docs.aws.amazon.com/cli/latest/userguide/cli_lightsail_code_examples.html
+      BundleId: nano_3_0
+
+      # KeyPairName is optional—when omitted, Lightsail uses the regional default key pair.
+      # CFN property KeyPairName:
+      # https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lightsail-instance.html
+      #
+      # You said you used default—so we intentionally omit KeyPairName.
+      #
+      # Networking:
+      # We do not define Networking/ports here—so the blueprint defaults apply.
+      # If you specify Networking in CFN, you must explicitly set the ports you want open.
+      Tags:
+        - Key: Project
+          Value: PersonalSite
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  # Static IP resource
+  #
+  # CloudFormation reference:
+  # AWS::Lightsail::StaticIp — https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lightsail-staticip.html
+  StaticIp:
+    Type: AWS::Lightsail::StaticIp
+    Properties:
+      StaticIpName: !Sub "${InstanceName}-staticip"
+
+  # Attach the Static IP to the instance
+  #
+  # CloudFormation reference:
+  # AWS::Lightsail::StaticIpAttachment — https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lightsail-staticipattachment.html
+  StaticIpAttachment:
+    Type: AWS::Lightsail::StaticIpAttachment
+    Properties:
+      StaticIpName: !GetAtt StaticIp.StaticIpName
+      InstanceName: !Ref InstanceName
+
+Outputs:
+  InstanceName:
+    Description: Lightsail instance name
+    Value: !Ref InstanceName
+
+  AvailabilityZone:
+    Description: Availability Zone used
+    Value: !Ref AvailabilityZone
+
+  StaticIpName:
+    Description: Static IP resource name
+    Value: !GetAtt StaticIp.StaticIpName
+
+  # This attribute is the instance public IP address at creation time.
+  # Note—when you attach a Static IP, you should rely on the Static IP for DNS.
+  InstancePublicIpAddress:
+    Description: Instance public IP address (informational)
+    Value: !GetAtt WordPressInstance.PublicIpAddress
